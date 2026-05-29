@@ -1,0 +1,10 @@
+export const COLORS = { amber: '#BA7517', amberBg: '#FAEEDA', amberDark: '#854F0B' };
+export const CITIES = ['Casablanca','Marrakech','Rabat','Tanger','Fès','Agadir','Meknès','Oujda'];
+export const CATEGORIES = ['Économique','Compacte','Berline','SUV','SUV Premium','Luxe','Van','Utilitaire'];
+export const FUEL_TYPES = ['Essence','Diesel','Hybride','Électrique'];
+export const TRANSMISSIONS = ['Automatique','Manuelle'];
+export const PAYMENT_METHODS = ['card','cash','bank'];
+export const DOC_TYPES = { CIN:'cin', LICENSE:'license', CARTE_GRISE:'carte_grise', ASSURANCE:'assurance', CONTROLE:'controle_technique', RC:'rc', ICE:'ice', PATENTE:'patente' };
+export const BOOKING_STATUS = { PENDING:'pending', CONFIRMED:'confirmed', ACTIVE:'active', COMPLETED:'completed', CANCELLED:'cancelled', FLAGGED:'flagged' };
+export const AGENCY_STATUS = { PENDING:'pending', VERIFIED:'verified', SUSPENDED:'suspended' };
+export const USER_ROLES = { RENTER:'renter', AGENCY:'agency', ADMIN:'admin' };

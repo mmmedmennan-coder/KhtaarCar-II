@@ -1,0 +1,13 @@
+{
+  "name": "KhtaarCar",
+  "short_name": "KhtaarCar",
+  "description": "Morocco Car Rental Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAEEDA",
+  "theme_color": "#BA7517",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
