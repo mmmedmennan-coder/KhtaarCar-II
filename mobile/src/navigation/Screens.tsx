@@ -13,6 +13,7 @@ import { BookingsScreen } from "../features/booking/BookingsScreen";
 import { ChatScreen } from "../features/chat/ChatScreen";
 import { ReviewsScreen } from "../features/reviews/ReviewsScreen";
 import { NotificationsScreen } from "../features/notifications/NotificationsScreen";
+import { FeedScreen } from "../features/feed/FeedScreen";
 
 /**
  * Screen registry.
@@ -34,6 +35,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   chat: ChatScreen,
   reviews: ReviewsScreen,
   notifications: NotificationsScreen,
+  feed: FeedScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {

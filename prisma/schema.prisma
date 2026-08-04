@@ -209,6 +209,8 @@ model User {
   verificationCodes       VerificationCode[]
   notificationPreferences NotificationPreference[]
   pushTokens              PushToken[]
+  feedLikes               FeedLike[]
+  feedComments            FeedComment[]
 
   @@index([email])
   @@index([agencyId])
@@ -537,19 +539,69 @@ model PushToken {
   @@index([userId])
 }
 
+/// An Instagram-style post on an agency's profile.
 model MediaFeedPost {
-  id        String   @id @default(cuid())
-  agencyId  String
-  agency    Agency   @relation(fields: [agencyId], references: [id])
-  imageUrl  String
-  title     String
-  likes     Int      @default(0)
-  views     Int      @default(0)
-  carId     String?
-  comments  Json     @default("[]")
-  createdAt DateTime @default(now())
+  id       String @id @default(cuid())
+  agencyId String
+  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
-  @@index([agencyId])
+  imageUrl  String
+  /// Short video / reel. Either this or `imageUrl` carries the media.
+  videoUrl  String?
+  title     String
+  caption   String?
+  /// The vehicle this post showcases, if any.
+  carId     String?
+  /// Pinned posts sort to the top of the agency's profile.
+  pinned    Boolean @default(false)
+  /// Hidden posts stay for the owner but disappear from public view.
+  published Boolean @default(true)
+
+  /// Denormalised counters, recomputed from the join tables on every change
+  /// so a listing can be sorted by popularity without an aggregate per row.
+  likeCount    Int @default(0)
+  commentCount Int @default(0)
+  views        Int @default(0)
+
+  likes    FeedLike[]
+  comments FeedComment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([agencyId, pinned])
+  @@index([createdAt])
+}
+
+/// One row per user per post.
+///
+/// The previous version stored a bare counter, so "liked" was a global fact
+/// rather than something scoped to the viewer, and the count could be driven
+/// arbitrarily up or down by anyone.
+model FeedLike {
+  id        String        @id @default(cuid())
+  postId    String
+  post      MediaFeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([postId, userId])
+  @@index([userId])
+}
+
+/// A comment with a real, server-resolved author. The old version accepted an
+/// author name from the request body, so anyone could post as anyone.
+model FeedComment {
+  id        String        @id @default(cuid())
+  postId    String
+  post      MediaFeedPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime      @default(now())
+
+  @@index([postId, createdAt])
 }
 
 /// The money owed to an agency for one booking.
