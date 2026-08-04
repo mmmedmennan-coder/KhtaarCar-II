@@ -1,0 +1,269 @@
+// KhtaarCar Maroc — Database Schema
+// Mirrors src/types.ts so the API contract stays stable for the frontend.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  renter
+  agency
+  admin
+  superadmin
+}
+
+enum DocumentStatus {
+  unuploaded
+  pending
+  verified
+  rejected
+}
+
+enum CarCategory {
+  SUV
+  Luxury
+  Sedan
+  Economy
+  Electric
+}
+
+enum Transmission {
+  Automatic
+  Manual
+}
+
+enum Fuel {
+  Diesel
+  Gasoline
+  Electric
+  Hybrid
+}
+
+enum CarMode {
+  RENT
+  SELL
+  BOTH
+}
+
+enum BookingStatus {
+  pending
+  paid_reserved
+  approved
+  rejected
+  vehicle_picked_up
+  payout_released
+  completed
+  cancelled
+}
+
+enum PaymentMethod {
+  cash
+  card
+  bank_transfer
+}
+
+enum PaymentStatus {
+  unpaid
+  paid
+  held_escrow
+  payout_released
+  refunded
+}
+
+enum NegotiationStatus {
+  open
+  accepted
+  declined
+  converted
+}
+
+enum OfferedBy {
+  renter
+  agency
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  passwordHash  String
+  name          String
+  phone         String
+  role          Role           @default(renter)
+  agencyId      String?
+  agency        Agency?        @relation(fields: [agencyId], references: [id])
+  verified      Boolean        @default(false)
+  docStatus     DocumentStatus @default(unuploaded)
+  cinFrontUrl        String?
+  cinBackUrl         String?
+  licenseFrontUrl    String?
+  licenseBackUrl     String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  bookings      Booking[]
+  negotiations  Negotiation[]
+  reviews       Review[]
+  notifications Notification[]
+
+  @@index([email])
+  @@index([agencyId])
+}
+
+model Agency {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String
+  city         String
+  verified     Boolean  @default(false)
+  rating       Float    @default(0)
+  totalReviews Int      @default(0)
+  logoUrl      String?
+  createdAt    DateTime @default(now())
+
+  users        User[]
+  cars         Car[]
+  bookings     Booking[]
+  feedPosts    MediaFeedPost[]
+}
+
+model Car {
+  id            String        @id @default(cuid())
+  make          String
+  model         String
+  year          Int
+  category      CarCategory
+  transmission  Transmission
+  fuel          Fuel
+  seats         Int
+  city          String
+  agencyId      String
+  agency        Agency        @relation(fields: [agencyId], references: [id])
+  basePrice     Int
+  minPrice      Int
+  imageUrl      String
+  images        String[]
+  features      String[]
+  rating        Float         @default(0)
+  reviewsCount  Int           @default(0)
+  mode          CarMode       @default(RENT)
+  blockedDates  String[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  bookings      Booking[]
+  negotiations  Negotiation[]
+  reviews       Review[]
+
+  @@index([city])
+  @@index([agencyId])
+  @@index([category])
+}
+
+model Booking {
+  id                 String         @id @default(cuid())
+  carId              String
+  car                Car            @relation(fields: [carId], references: [id])
+  renterId           String
+  renter             User           @relation(fields: [renterId], references: [id])
+  agencyId           String
+  agency             Agency         @relation(fields: [agencyId], references: [id])
+  startDate          DateTime
+  endDate            DateTime
+  pricePerDay        Int
+  totalPrice         Int
+  breakdownJson       Json?
+  status             BookingStatus  @default(pending)
+  paymentMethod      PaymentMethod
+  paymentStatus      PaymentStatus  @default(unpaid)
+  escrowReleaseTime  DateTime?
+  negotiationId      String?        @unique
+  negotiation        Negotiation?   @relation(fields: [negotiationId], references: [id])
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@index([renterId])
+  @@index([agencyId])
+  @@index([carId])
+  @@index([status])
+}
+
+model Negotiation {
+  id             String             @id @default(cuid())
+  carId          String
+  car            Car                @relation(fields: [carId], references: [id])
+  renterId       String
+  renter         User               @relation(fields: [renterId], references: [id])
+  initialPrice   Int
+  offeredPrice   Int
+  currentOfferBy OfferedBy
+  status         NegotiationStatus  @default(open)
+  history        Json
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  messages       Message[]
+  booking        Booking?
+
+  @@index([carId])
+  @@index([renterId])
+}
+
+model Message {
+  id            String      @id @default(cuid())
+  negotiationId String
+  negotiation   Negotiation @relation(fields: [negotiationId], references: [id])
+  senderId      String // user id, agency id, or the literal "system"
+  senderName    String
+  text          String
+  isSystem      Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@index([negotiationId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  carId     String
+  car       Car      @relation(fields: [carId], references: [id])
+  renterId  String
+  renter    User     @relation(fields: [renterId], references: [id])
+  rating    Int
+  text      String
+  reply     String?
+  createdAt DateTime @default(now())
+
+  @@index([carId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model MediaFeedPost {
+  id        String   @id @default(cuid())
+  agencyId  String
+  agency    Agency   @relation(fields: [agencyId], references: [id])
+  imageUrl  String
+  title     String
+  likes     Int      @default(0)
+  views     Int      @default(0)
+  carId     String?
+  comments  Json     @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([agencyId])
+}

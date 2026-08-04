@@ -1,0 +1,21 @@
+{
+  "name": "@khtaarcar/mobile",
+  "private": true,
+  "version": "2.0.0",
+  "description": "KhtaarCar React Native app (iOS + Android)",
+  "main": "index.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "android": "react-native run-android",
+    "ios": "react-native run-ios",
+    "start": "react-native start"
+  },
+  "dependencies": {
+    "react": "^19.0.1",
+    "react-native": "0.78.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.1",
+    "typescript": "~5.8.2"
+  }
+}
