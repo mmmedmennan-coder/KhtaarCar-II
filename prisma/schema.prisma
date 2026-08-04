@@ -24,6 +24,25 @@ enum DocumentStatus {
   rejected
 }
 
+/// Lifecycle of a renter or agency account, driven by admin review.
+enum AccountStatus {
+  pending
+  verified
+  rejected
+  suspended
+}
+
+enum VerificationChannel {
+  email
+  sms
+}
+
+enum VerificationPurpose {
+  signup
+  login_2fa
+  password_reset
+}
+
 enum CarCategory {
   SUV
   Luxury
@@ -88,76 +107,139 @@ enum OfferedBy {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  passwordHash  String
-  name          String
-  phone         String
-  role          Role           @default(renter)
-  agencyId      String?
-  agency        Agency?        @relation(fields: [agencyId], references: [id])
-  verified      Boolean        @default(false)
-  docStatus     DocumentStatus @default(unuploaded)
+  id                 String         @id @default(cuid())
+  email              String         @unique
+  passwordHash       String
+  name               String
+  phone              String
+  role               Role           @default(renter)
+  agencyId           String?
+  agency             Agency?        @relation(fields: [agencyId], references: [id])
+  verified           Boolean        @default(false)
+  status             AccountStatus  @default(pending)
+  /// Set once the corresponding channel passes two-step verification.
+  emailVerifiedAt    DateTime?
+  phoneVerifiedAt    DateTime?
+  docStatus          DocumentStatus @default(unuploaded)
+  /// Why an admin rejected the KYC documents — shown back to the user.
+  docRejectionReason String?
+  /// Why an admin suspended the account. Non-null implies status=suspended.
+  suspendedReason    String?
   cinFrontUrl        String?
   cinBackUrl         String?
   licenseFrontUrl    String?
   licenseBackUrl     String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
 
-  bookings      Booking[]
-  negotiations  Negotiation[]
-  reviews       Review[]
-  notifications Notification[]
+  bookings          Booking[]
+  negotiations      Negotiation[]
+  reviews           Review[]
+  notifications     Notification[]
+  refreshTokens     RefreshToken[]
+  verificationCodes VerificationCode[]
 
   @@index([email])
   @@index([agencyId])
+  @@index([status])
+}
+
+/// One row per issued refresh token, so sessions can be listed and revoked.
+/// Only a hash is stored: a database leak must not hand out live sessions.
+model RefreshToken {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  /// Set when this token was rotated, pointing at its successor. Presenting
+  /// an already-rotated token means it leaked — the whole family is revoked.
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// A one-time code for two-step verification. Hashed, single-use, expiring,
+/// and attempt-limited so it cannot be brute-forced.
+model VerificationCode {
+  id          String              @id @default(cuid())
+  userId      String
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     VerificationChannel
+  purpose     VerificationPurpose
+  /// Where the code was sent, captured at send time so changing the e-mail
+  /// or phone afterwards cannot retarget a code already in flight.
+  destination String
+  codeHash    String
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  attempts    Int                 @default(0)
+  createdAt   DateTime            @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
 }
 
 model Agency {
-  id           String   @id @default(cuid())
-  name         String
-  phone        String
-  city         String
-  verified     Boolean  @default(false)
-  rating       Float    @default(0)
-  totalReviews Int      @default(0)
-  logoUrl      String?
-  createdAt    DateTime @default(now())
+  id               String         @id @default(cuid())
+  name             String
+  phone            String
+  city             String
+  verified         Boolean        @default(false)
+  status           AccountStatus  @default(pending)
+  rating           Float          @default(0)
+  totalReviews     Int            @default(0)
+  logoUrl          String?
+  description      String?
+  /// Legal identity — "Certificat d'Immatriculation au Registre de Commerce".
+  registreCommerce String?
+  taxId            String?
+  rcDocUrl         String?
+  taxDocUrl        String?
+  insuranceDocUrl  String?
+  docStatus        DocumentStatus @default(unuploaded)
+  rejectionReason  String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
-  users        User[]
-  cars         Car[]
-  bookings     Booking[]
-  feedPosts    MediaFeedPost[]
+  users     User[]
+  cars      Car[]
+  bookings  Booking[]
+  feedPosts MediaFeedPost[]
 }
 
 model Car {
-  id            String        @id @default(cuid())
-  make          String
-  model         String
-  year          Int
-  category      CarCategory
-  transmission  Transmission
-  fuel          Fuel
-  seats         Int
-  city          String
-  agencyId      String
-  agency        Agency        @relation(fields: [agencyId], references: [id])
-  basePrice     Int
-  minPrice      Int
-  imageUrl      String
-  images        String[]
-  features      String[]
-  rating        Float         @default(0)
-  reviewsCount  Int           @default(0)
-  mode          CarMode       @default(RENT)
-  blockedDates  String[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id           String       @id @default(cuid())
+  make         String
+  model        String
+  year         Int
+  category     CarCategory
+  transmission Transmission
+  fuel         Fuel
+  seats        Int
+  city         String
+  agencyId     String
+  agency       Agency       @relation(fields: [agencyId], references: [id])
+  basePrice    Int
+  minPrice     Int
+  imageUrl     String
+  images       String[]
+  features     String[]
+  rating       Float        @default(0)
+  reviewsCount Int          @default(0)
+  mode         CarMode      @default(RENT)
+  blockedDates String[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  bookings      Booking[]
-  negotiations  Negotiation[]
-  reviews       Review[]
+  bookings     Booking[]
+  negotiations Negotiation[]
+  reviews      Review[]
 
   @@index([city])
   @@index([agencyId])
@@ -165,26 +247,26 @@ model Car {
 }
 
 model Booking {
-  id                 String         @id @default(cuid())
-  carId              String
-  car                Car            @relation(fields: [carId], references: [id])
-  renterId           String
-  renter             User           @relation(fields: [renterId], references: [id])
-  agencyId           String
-  agency             Agency         @relation(fields: [agencyId], references: [id])
-  startDate          DateTime
-  endDate            DateTime
-  pricePerDay        Int
-  totalPrice         Int
-  breakdownJson       Json?
-  status             BookingStatus  @default(pending)
-  paymentMethod      PaymentMethod
-  paymentStatus      PaymentStatus  @default(unpaid)
-  escrowReleaseTime  DateTime?
-  negotiationId      String?        @unique
-  negotiation        Negotiation?   @relation(fields: [negotiationId], references: [id])
-  createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  id                String        @id @default(cuid())
+  carId             String
+  car               Car           @relation(fields: [carId], references: [id])
+  renterId          String
+  renter            User          @relation(fields: [renterId], references: [id])
+  agencyId          String
+  agency            Agency        @relation(fields: [agencyId], references: [id])
+  startDate         DateTime
+  endDate           DateTime
+  pricePerDay       Int
+  totalPrice        Int
+  breakdownJson     Json?
+  status            BookingStatus @default(pending)
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus @default(unpaid)
+  escrowReleaseTime DateTime?
+  negotiationId     String?       @unique
+  negotiation       Negotiation?  @relation(fields: [negotiationId], references: [id])
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@index([renterId])
   @@index([agencyId])
@@ -193,21 +275,21 @@ model Booking {
 }
 
 model Negotiation {
-  id             String             @id @default(cuid())
+  id             String            @id @default(cuid())
   carId          String
-  car            Car                @relation(fields: [carId], references: [id])
+  car            Car               @relation(fields: [carId], references: [id])
   renterId       String
-  renter         User               @relation(fields: [renterId], references: [id])
+  renter         User              @relation(fields: [renterId], references: [id])
   initialPrice   Int
   offeredPrice   Int
   currentOfferBy OfferedBy
-  status         NegotiationStatus  @default(open)
+  status         NegotiationStatus @default(open)
   history        Json
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
-  messages       Message[]
-  booking        Booking?
+  messages Message[]
+  booking  Booking?
 
   @@index([carId])
   @@index([renterId])

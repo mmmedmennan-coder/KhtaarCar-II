@@ -1,5 +1,20 @@
 export type Role = 'renter' | 'agency' | 'admin' | 'superadmin';
 
+/** Review lifecycle of an account, driven by the admin back office. */
+export type AccountStatus = 'pending' | 'verified' | 'rejected' | 'suspended';
+
+export type DocumentStatus = 'unuploaded' | 'pending' | 'verified' | 'rejected';
+
+export interface UserDocuments {
+  cinFront?: string;
+  cinBack?: string;
+  licenseFront?: string;
+  licenseBack?: string;
+  status: DocumentStatus;
+  /** Populated only when `status` is `rejected`; shown back to the user. */
+  rejectionReason?: string;
+}
+
 export interface User {
   id: string;
   email: string;
@@ -7,14 +22,23 @@ export interface User {
   phone: string;
   role: Role;
   agencyId?: string;
+  agencyName?: string;
   verified: boolean;
-  documents: {
-    cinFront?: string;
-    cinBack?: string;
-    licenseFront?: string;
-    licenseBack?: string;
-    status: 'unuploaded' | 'pending' | 'verified' | 'rejected';
-  };
+  status: AccountStatus;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+  createdAt: string;
+  documents: UserDocuments;
+}
+
+export interface AgencyDocuments {
+  registreCommerce?: string;
+  taxId?: string;
+  rcDocUrl?: string;
+  taxDocUrl?: string;
+  insuranceDocUrl?: string;
+  status: DocumentStatus;
+  rejectionReason?: string;
 }
 
 export interface Agency {
@@ -23,9 +47,12 @@ export interface Agency {
   phone: string;
   city: string;
   verified: boolean;
+  status: AccountStatus;
   rating: number;
   totalReviews: number;
   logoUrl?: string;
+  description?: string;
+  documents?: AgencyDocuments;
 }
 
 export type CarMode = 'RENT' | 'SELL' | 'BOTH';
