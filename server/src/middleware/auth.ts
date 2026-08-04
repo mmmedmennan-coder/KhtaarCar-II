@@ -29,6 +29,29 @@ export function requireAuth(req: AuthenticatedRequest, _res: Response, next: Nex
   }
 }
 
+/**
+ * Populates req.user when a valid token is present, and does nothing when it
+ * isn't. For endpoints an anonymous visitor may call but where a signed-in
+ * owner sees more — a car listing showing its negotiation floor, say.
+ *
+ * An invalid token is treated as anonymous rather than rejected: the caller
+ * asked for the public view and is entitled to it.
+ */
+export function optionalAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
+  const header = req.headers.authorization;
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+
+  if (token) {
+    try {
+      const payload = verifyAccessToken(token);
+      req.user = { id: payload.sub, role: payload.role, agencyId: payload.agencyId };
+    } catch {
+      // Deliberately ignored — fall through as an anonymous request.
+    }
+  }
+  next();
+}
+
 /** Restricts a route to one or more roles. Must run after requireAuth. */
 export function requireRole(...roles: Role[]) {
   return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {

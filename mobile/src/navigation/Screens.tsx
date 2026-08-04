@@ -8,6 +8,7 @@ import { LoginScreen } from "../features/auth/LoginScreen";
 import { RegisterScreen } from "../features/auth/RegisterScreen";
 import { VerifyIdentityScreen } from "../features/auth/VerifyIdentityScreen";
 import { useAuth } from "../features/auth/AuthContext";
+import { FleetScreen } from "../features/fleet/FleetScreen";
 
 /**
  * Screen registry.
@@ -24,6 +25,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   register: RegisterScreen,
   verifyIdentity: VerifyIdentityScreen,
   profile: ProfileScreen,
+  agencyFleet: FleetScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {
@@ -104,6 +106,14 @@ function ProfileScreen() {
         onPress={() => navigate("verifyIdentity", undefined)}
         fullWidth
       />
+      {user.role === "agency" ? (
+        <Button
+          label="Ma flotte"
+          variant="secondary"
+          onPress={() => navigate("agencyFleet", undefined)}
+          fullWidth
+        />
+      ) : null}
       <Button
         label="Se déconnecter"
         variant="danger"

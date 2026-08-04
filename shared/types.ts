@@ -57,6 +57,19 @@ export interface Agency {
 
 export type CarMode = 'RENT' | 'SELL' | 'BOTH';
 
+/** Publication state of a listing. Only `published` is visible to renters. */
+export type CarStatus = 'draft' | 'published' | 'archived';
+
+/** Whether a booking request is auto-confirmed or reviewed by the agency. */
+export type BookingFlow = 'instant' | 'manual';
+
+/**
+ * The public view of a listing — what any visitor may see.
+ *
+ * The agency's negotiation floor (`minPrice`), the plate and the vehicle
+ * documents are deliberately absent: they live on `OwnedCar`, which only the
+ * owning agency and admins ever receive.
+ */
 export interface Car {
   id: string;
   make: string;
@@ -69,15 +82,48 @@ export interface Car {
   city: string;
   agencyId: string;
   agencyName: string;
-  basePrice: number; // base price in MAD/day or total price if SELL
-  minPrice: number;  // lowest acceptable price/day for direct negotiation
+  agencyVerified: boolean;
+  agencyLogoUrl?: string;
+  /** Daily rate in MAD. */
+  basePrice: number;
+  /** Asking price when the vehicle is offered for sale. */
+  salePrice?: number;
+  description?: string;
+  mileageKm?: number;
   imageUrl: string;
-  images?: string[];
+  images: string[];
+  videos: string[];
   features: string[];
   rating: number;
   reviewsCount: number;
-  mode: CarMode; // RENT, SELL, BOTH Modes
-  blockedDates?: string[];
+  mode: CarMode;
+  status: CarStatus;
+  blockedDates: string[];
+  deliveryAvailable: boolean;
+  deliveryFee: number;
+  weekendSurchargePct: number;
+  weeklyDiscountPct: number;
+  monthlyDiscountPct: number;
+  bookingFlow: BookingFlow;
+  minRentalDays: number;
+  maxRentalDays: number;
+  cancellationRefundPct: number;
+  cancellationCutoffHours: number;
+  createdAt: string;
+}
+
+/** Everything the owning agency (or an admin) additionally sees. */
+export interface OwnedCar extends Car {
+  /** Lowest daily rate the agency will accept in a negotiation. */
+  minPrice: number;
+  plate?: string;
+  documents: {
+    registration?: string;
+    insurance?: string;
+    ownership?: string;
+    status: DocumentStatus;
+    rejectionReason?: string;
+  };
 }
 
 export type BookingStatus = 

@@ -5,6 +5,7 @@ import { Button } from "../../../shared/components/ui/Button";
 import { useToast } from "../../../shared/components/ui/Toast";
 import { useAuth } from "../../../shared/hooks/useAuth";
 import type { Car } from "../../../types";
+import { formatMAD } from "../../../../shared/format";
 
 interface CarDetailsModalProps {
   car: Car | null;
@@ -85,10 +86,13 @@ export function CarDetailsModal({ car, onClose, onRequestAuth }: CarDetailsModal
           <div className="mt-auto flex items-center justify-between gap-4 border-t pt-4" style={{ borderColor: "var(--border-subtle)" }}>
             <div>
               <p className="font-display text-2xl font-bold" style={{ color: "var(--text-primary)" }}>
-                {car.basePrice.toLocaleString("fr-FR")} MAD
+                {formatMAD(car.mode === "SELL" ? (car.salePrice ?? car.basePrice) : car.basePrice)}
               </p>
+              {/* The agency's negotiation floor is never shown to a renter —
+                  publishing it would hand away the whole bargaining position. */}
               <p className="text-xs" style={{ color: "var(--text-tertiary)" }}>
-                {car.mode === "SELL" ? "prix total" : "par jour"} · min. négociable {car.minPrice.toLocaleString("fr-FR")} MAD
+                {car.mode === "SELL" ? "prix de vente" : "par jour"}
+                {car.mode !== "SELL" && " · prix négociable"}
               </p>
             </div>
             <div className="flex gap-2">

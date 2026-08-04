@@ -35,7 +35,13 @@ export const bookingService = {
     if (!renter) throw new NotFoundError("Utilisateur non trouvé.");
 
     const breakdown = calculateBookingPrice({
-      pricePerDay: input.pricePerDay,
+      config: {
+        pricePerDay: input.pricePerDay,
+        weekendSurchargePct: car.weekendSurchargePct,
+        weeklyDiscountPct: car.weeklyDiscountPct,
+        monthlyDiscountPct: car.monthlyDiscountPct,
+        deliveryFee: car.deliveryFee,
+      },
       startDate: input.startDate,
       endDate: input.endDate,
       deliveryRequested: input.deliveryRequested,

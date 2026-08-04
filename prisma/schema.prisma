@@ -69,6 +69,19 @@ enum CarMode {
   BOTH
 }
 
+/// Publication state of a listing. Only `published` is visible to renters.
+enum CarStatus {
+  draft
+  published
+  archived
+}
+
+/// Whether a booking request is auto-confirmed or reviewed by the agency.
+enum BookingFlow {
+  instant
+  manual
+}
+
 enum BookingStatus {
   pending
   paid_reserved
@@ -233,9 +246,41 @@ model Car {
   rating       Float        @default(0)
   reviewsCount Int          @default(0)
   mode         CarMode      @default(RENT)
+  status       CarStatus    @default(draft)
+  /// Asking price when the vehicle is offered for sale (mode SELL/BOTH).
+  salePrice    Int?
+  description  String?
+  mileageKm    Int?
+  plate        String?
+  videos       String[]     @default([])
+
+  /// --- dynamic pricing, configurable per vehicle by the agency ---
+  weekendSurchargePct Int     @default(10)
+  weeklyDiscountPct   Int     @default(10)
+  monthlyDiscountPct  Int     @default(25)
+  deliveryAvailable   Boolean @default(false)
+  deliveryFee         Int     @default(150)
+
+  /// --- booking policy ---
+  bookingFlow             BookingFlow @default(instant)
+  minRentalDays           Int         @default(1)
+  maxRentalDays           Int         @default(90)
+  /// Percentage refunded when cancelling outside the free-cancellation window.
+  cancellationRefundPct   Int         @default(50)
+  /// Hours before pickup within which a cancellation is non-refundable.
+  cancellationCutoffHours Int         @default(24)
+
+  /// --- vehicle documents, reviewed by an admin like any other KYC ---
+  registrationDocUrl String?
+  insuranceDocUrl    String?
+  ownershipDocUrl    String?
+  docStatus          DocumentStatus @default(unuploaded)
+  docRejectionReason String?
+
+  /// ISO YYYY-MM-DD days the agency has marked unavailable.
   blockedDates String[]
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   bookings     Booking[]
   negotiations Negotiation[]
@@ -244,6 +289,7 @@ model Car {
   @@index([city])
   @@index([agencyId])
   @@index([category])
+  @@index([status])
 }
 
 model Booking {
