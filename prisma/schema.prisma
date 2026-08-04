@@ -673,3 +673,38 @@ model Report {
   @@index([reporterId])
   @@index([reportedUserId])
 }
+
+/// A platform-wide setting an admin can change at runtime.
+///
+/// The commission rate used to live only in `PLATFORM_COMMISSION_PCT`, which
+/// meant changing it required a redeploy and left no record of who changed
+/// it or when. The env var is still the fallback when no row exists, so a
+/// fresh install behaves exactly as before.
+model PlatformSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @default(now()) @updatedAt
+}
+
+/// Append-only record of every state change an admin makes.
+///
+/// Back-office actions — suspending an account, rejecting documents,
+/// releasing money by hand — are exactly the ones that get disputed later,
+/// so who did what, to whom, and why is written down at the time.
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorRole  Role
+  /// Verb slug, e.g. `user.suspend` or `payout.reverse`.
+  action     String
+  targetType String
+  targetId   String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}

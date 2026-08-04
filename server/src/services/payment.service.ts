@@ -12,7 +12,7 @@ import {
   splitCommission,
   statusAfterRelease,
 } from "./escrow.service";
-import { env } from "../lib/env";
+import { settingsService } from "./settings.service";
 import { formatMAD } from "../../../shared/format";
 import { ConflictError, ForbiddenError, NotFoundError } from "../lib/errors";
 
@@ -104,7 +104,10 @@ export const paymentService = {
     });
     if (!eligibility.eligible) throw new ConflictError(eligibility.reason!);
 
-    const split = splitCommission(booking.totalPrice, env.PLATFORM_COMMISSION_PCT);
+    // Read at release time, not at module load: an admin can change the
+    // rate from the back office and the next payout must use the new one.
+    // Payouts already written keep the rate frozen into them.
+    const split = splitCommission(booking.totalPrice, await settingsService.commissionPct());
     const now = new Date();
 
     const { updatedBooking, payout } = await prisma.$transaction(async (tx) => {
@@ -285,7 +288,7 @@ export const paymentService = {
     const summary = await payoutRepository.summariseForAgency(requester.agencyId);
     return {
       ...summary,
-      commissionPct: env.PLATFORM_COMMISSION_PCT,
+      commissionPct: await settingsService.commissionPct(),
       /** Money earned but still held — not yet spendable. */
       pendingNet: summary.pending.net,
       /** Money actually paid out to date. */

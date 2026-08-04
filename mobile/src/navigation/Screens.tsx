@@ -14,6 +14,7 @@ import { ChatScreen } from "../features/chat/ChatScreen";
 import { ReviewsScreen } from "../features/reviews/ReviewsScreen";
 import { NotificationsScreen } from "../features/notifications/NotificationsScreen";
 import { FeedScreen } from "../features/feed/FeedScreen";
+import { AdminScreen } from "../features/admin/AdminScreen";
 
 /**
  * Screen registry.
@@ -36,6 +37,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   reviews: ReviewsScreen,
   notifications: NotificationsScreen,
   feed: FeedScreen,
+  admin: AdminScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {
@@ -133,6 +135,14 @@ function ProfileScreen() {
           label="Ma flotte"
           variant="secondary"
           onPress={() => navigate("agencyFleet", undefined)}
+          fullWidth
+        />
+      ) : null}
+      {user.role === "admin" || user.role === "superadmin" ? (
+        <Button
+          label="Administration"
+          variant="secondary"
+          onPress={() => navigate("admin", undefined)}
           fullWidth
         />
       ) : null}

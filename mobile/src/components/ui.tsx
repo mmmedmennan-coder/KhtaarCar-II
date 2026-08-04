@@ -94,6 +94,7 @@ export function Field({
   autoCapitalize = "sentences",
   testID,
   multiline = false,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -105,6 +106,8 @@ export function Field({
   autoCapitalize?: "none" | "sentences" | "words" | "characters";
   testID?: string;
   multiline?: boolean;
+  /** Mirrors the server's bound so the field cannot be over-filled. */
+  maxLength?: number;
 }) {
   const theme = useTheme();
   return (
@@ -129,6 +132,7 @@ export function Field({
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         multiline={multiline}
+        maxLength={maxLength}
         style={{
           backgroundColor: theme.colors.surface,
           borderWidth: 1,
