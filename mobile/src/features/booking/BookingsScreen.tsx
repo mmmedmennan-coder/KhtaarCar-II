@@ -21,6 +21,7 @@ import {
   type Booking,
   type BookingStatus,
 } from "../../api/bookings";
+import { canOfferPickupConfirmation, createPaymentsApi } from "../../api/payments";
 import { useAuth } from "../auth/AuthContext";
 import { formatDate, formatMAD } from "../../../../shared/format";
 
@@ -40,6 +41,7 @@ export function BookingsScreen() {
   const client = useApi();
   const { user } = useAuth();
   const bookingsApi = useMemo(() => createBookingsApi(client), [client]);
+  const paymentsApi = useMemo(() => createPaymentsApi(client), [client]);
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [isLoading, setLoading] = useState(true);
@@ -69,13 +71,15 @@ export function BookingsScreen() {
   const replace = (updated: Booking) =>
     setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
 
-  async function act(booking: Booking, kind: "approve" | "cancel") {
+  async function act(booking: Booking, kind: "approve" | "cancel" | "confirmPickup") {
     setBusyId(booking.id);
     try {
       const updated =
         kind === "approve"
           ? await bookingsApi.approve(booking.id)
-          : await bookingsApi.cancel(booking.id, "Annulée depuis l'application mobile");
+          : kind === "confirmPickup"
+            ? await paymentsApi.confirmPickup(booking.id)
+            : await bookingsApi.cancel(booking.id, "Annulée depuis l'application mobile");
       replace(updated);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Action impossible.");
@@ -116,6 +120,9 @@ export function BookingsScreen() {
       ) : (
         bookings.map((booking) => {
           const canApprove = isAgency && booking.status === "pending";
+          // Confirming pickup is what releases the agency's money, so it is
+          // the renter's action alone and only once the rental has started.
+          const canConfirmPickup = !isAgency && canOfferPickupConfirmation(booking);
           const canCancel = isActionable(booking.status) && !canApprove;
 
           return (
@@ -159,6 +166,13 @@ export function BookingsScreen() {
                   <Button
                     label="Approuver"
                     onPress={() => void act(booking, "approve")}
+                    loading={busyId === booking.id}
+                  />
+                ) : null}
+                {canConfirmPickup ? (
+                  <Button
+                    label="J'ai récupéré le véhicule"
+                    onPress={() => void act(booking, "confirmPickup")}
                     loading={busyId === booking.id}
                   />
                 ) : null}

@@ -12,7 +12,7 @@ import { reviewRouter } from "./routes/review.routes";
 import { adminRouter } from "./routes/admin.routes";
 import { feedRouter } from "./routes/feed.routes";
 import { aiRouter } from "./routes/ai.routes";
-import { escrowRouter, cronRouter } from "./routes/escrow.routes";
+import { cronRouter, escrowRouter, payoutRouter } from "./routes/escrow.routes";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 
 /**
@@ -52,6 +52,7 @@ export function createApp(): Express {
   app.use("/api/feed", feedRouter);
   app.use("/api/gemini", aiRouter);
   app.use("/api/escrow", escrowRouter);
+  app.use("/api/payouts", payoutRouter);
   app.use("/api/cron", cronRouter);
 
   app.get("/api/health", (_req, res) => {

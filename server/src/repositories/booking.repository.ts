@@ -75,9 +75,11 @@ export const bookingRepository = {
   /**
    * Creates a booking and blocks the days it takes, in one transaction.
    *
-   * Availability is re-checked *inside* the transaction against the row the
-   * transaction itself locks, so two renters racing for the last free week
-   * cannot both succeed — the second one sees the first one's days.
+   * The car row is locked with `SELECT … FOR UPDATE` before its calendar is
+   * read. Under Postgres' default READ COMMITTED isolation a plain read is
+   * not enough: two renters racing for the last free week would each see an
+   * empty calendar and both succeed. The lock serialises them on that one
+   * car — the loser reads the winner's days and is rejected.
    */
   async createReserving(
     data: Prisma.BookingCreateInput,
@@ -85,16 +87,19 @@ export const bookingRepository = {
     days: readonly string[]
   ): Promise<{ booking: BookingWithRelations } | { conflict: string[] }> {
     return prisma.$transaction(async (tx) => {
-      const car = await tx.car.findUnique({ where: { id: carId }, select: { blockedDates: true } });
-      if (!car) return { conflict: [...days] };
+      const locked = await tx.$queryRaw<Array<{ blockedDates: string[] }>>`
+        SELECT "blockedDates" FROM "Car" WHERE "id" = ${carId} FOR UPDATE
+      `;
+      const current = locked[0];
+      if (!current) return { conflict: [...days] };
 
-      const blocked = new Set(car.blockedDates);
+      const blocked = new Set(current.blockedDates);
       const clash = days.filter((day) => blocked.has(day));
       if (clash.length > 0) return { conflict: clash };
 
       await tx.car.update({
         where: { id: carId },
-        data: { blockedDates: [...car.blockedDates, ...days].sort() },
+        data: { blockedDates: [...current.blockedDates, ...days].sort() },
       });
 
       const booking = await tx.booking.create({ data, include });

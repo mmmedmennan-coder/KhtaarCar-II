@@ -107,6 +107,14 @@ enum PaymentStatus {
   refunded
 }
 
+/// Lifecycle of the money owed to an agency for a completed rental.
+enum PayoutStatus {
+  pending
+  released
+  failed
+  reversed
+}
+
 enum NegotiationStatus {
   open
   accepted
@@ -224,6 +232,7 @@ model Agency {
   cars      Car[]
   bookings  Booking[]
   feedPosts MediaFeedPost[]
+  payouts   Payout[]
 }
 
 model Car {
@@ -330,6 +339,11 @@ model Booking {
   /// the history of a settled booking.
   refundAmount       Int?
 
+  /// Set when the renter confirms they have the keys. Starts the escrow
+  /// release clock; without it the 24 h timer takes over.
+  pickupConfirmedAt DateTime?
+  payout            Payout?
+
   /// ISO days this booking holds on the car's calendar, so cancelling
   /// releases exactly the days it took and nothing else.
   reservedDays  String[]     @default([])
@@ -418,4 +432,39 @@ model MediaFeedPost {
   createdAt DateTime @default(now())
 
   @@index([agencyId])
+}
+
+/// The money owed to an agency for one booking.
+///
+/// Written the moment funds are captured into escrow so the amount and the
+/// commission rate are frozen at booking time — changing the platform rate
+/// later must never rewrite what an agency was already promised.
+model Payout {
+  id        String  @id @default(cuid())
+  bookingId String  @unique
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  agencyId  String
+  agency    Agency  @relation(fields: [agencyId], references: [id])
+
+  /// What the renter paid.
+  grossAmount      Int
+  /// Platform commission rate at the time of booking, as a percentage.
+  commissionPct    Float
+  commissionAmount Int
+  /// What the agency actually receives: gross minus commission.
+  netAmount        Int
+
+  status       PayoutStatus @default(pending)
+  releasedAt   DateTime?
+  /// Set when an admin released or reversed this payout by hand.
+  releasedById String?
+  /// True when the 24 h timer released it rather than a person.
+  autoReleased Boolean      @default(false)
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([agencyId])
+  @@index([status])
 }

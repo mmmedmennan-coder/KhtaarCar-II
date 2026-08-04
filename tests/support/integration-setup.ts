@@ -20,6 +20,9 @@ process.env.DATABASE_URL = TEST_DATABASE_URL;
 process.env.JWT_ACCESS_SECRET ??= "test-access-secret-that-is-at-least-32-chars-long";
 process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret-that-is-different-and-32-chars";
 process.env.CORS_ORIGIN ??= "http://localhost:5173";
+// Imports are evaluated before any test module body, and `lib/env` freezes
+// its values on first import, so this has to be set here rather than in a spec.
+process.env.CRON_SECRET ??= "test-cron-secret";
 // Rate limiters are disabled in tests: a suite that legitimately makes 30
 // login attempts must not start failing with 429 halfway through.
 process.env.DISABLE_RATE_LIMIT = "true";
