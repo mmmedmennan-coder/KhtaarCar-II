@@ -365,6 +365,7 @@ describe("negotiated bookings", () => {
       data: {
         carId,
         renterId,
+        agencyId: (await db.car.findUniqueOrThrow({ where: { id: carId } })).agencyId,
         initialPrice: 400,
         offeredPrice: price,
         currentOfferBy: "agency",
@@ -447,6 +448,7 @@ describe("negotiated bookings", () => {
       data: {
         carId: car.id,
         renterId: renter.id,
+        agencyId: car.agencyId,
         initialPrice: 400,
         offeredPrice: 300,
         currentOfferBy: "renter",
@@ -826,6 +828,7 @@ describe("POST /api/pricing/calculate", () => {
       data: {
         carId: car.id,
         renterId: renter.id,
+        agencyId: car.agencyId,
         initialPrice: 400,
         offeredPrice: 350,
         currentOfferBy: "agency",

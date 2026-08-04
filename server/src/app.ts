@@ -6,7 +6,11 @@ import { env } from "./lib/env";
 import { authRouter } from "./routes/auth.routes";
 import { carRouter } from "./routes/car.routes";
 import { bookingRouter, pricingRouter } from "./routes/booking.routes";
-import { negotiationRouter, messageRouter } from "./routes/negotiation.routes";
+import {
+  messageRouter,
+  moderationRouter,
+  negotiationRouter,
+} from "./routes/negotiation.routes";
 import { notificationRouter } from "./routes/notification.routes";
 import { reviewRouter } from "./routes/review.routes";
 import { adminRouter } from "./routes/admin.routes";
@@ -46,6 +50,7 @@ export function createApp(): Express {
   app.use("/api/pricing", pricingRouter);
   app.use("/api/negotiations", negotiationRouter);
   app.use("/api/messages", messageRouter);
+  app.use("/api/moderation", moderationRouter);
   app.use("/api/notifications", notificationRouter);
   app.use("/api/reviews", reviewRouter);
   app.use("/api/admin", adminRouter);

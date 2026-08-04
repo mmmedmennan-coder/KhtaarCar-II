@@ -127,6 +127,22 @@ enum OfferedBy {
   agency
 }
 
+/// Why one user reported another or a listing.
+enum ReportReason {
+  spam
+  harassment
+  fraud
+  inappropriate_content
+  other
+}
+
+enum ReportStatus {
+  open
+  reviewing
+  resolved
+  dismissed
+}
+
 model User {
   id                 String         @id @default(cuid())
   email              String         @unique
@@ -364,9 +380,18 @@ model Negotiation {
   car            Car               @relation(fields: [carId], references: [id])
   renterId       String
   renter         User              @relation(fields: [renterId], references: [id])
+  /// Denormalised from the car so negotiations can be listed per agency
+  /// without a join, and so ownership survives a car being reassigned.
+  agencyId       String
   initialPrice   Int
   offeredPrice   Int
   currentOfferBy OfferedBy
+  /// How many offers have been exchanged. Capped, so a negotiation cannot be
+  /// used as an unbounded free-text channel.
+  roundCount     Int               @default(1)
+  /// Open negotiations lapse; a stale accepted price must not be bookable
+  /// months later.
+  expiresAt      DateTime?
   status         NegotiationStatus @default(open)
   history        Json
   createdAt      DateTime          @default(now())
@@ -377,6 +402,8 @@ model Negotiation {
 
   @@index([carId])
   @@index([renterId])
+  @@index([agencyId])
+  @@index([status])
 }
 
 model Message {
@@ -386,7 +413,11 @@ model Message {
   senderId      String // user id, agency id, or the literal "system"
   senderName    String
   text          String
+  /// HTTPS link to an uploaded attachment; the API never proxies binaries.
+  attachmentUrl String?
   isSystem      Boolean     @default(false)
+  /// Set the first time the *other* party loads the thread.
+  readAt        DateTime?
   createdAt     DateTime    @default(now())
 
   @@index([negotiationId])
@@ -467,4 +498,39 @@ model Payout {
 
   @@index([agencyId])
   @@index([status])
+}
+
+/// One user blocking another. Blocking is one-directional and mutual in
+/// effect: neither party can message the other while a block exists.
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@index([blockedId])
+}
+
+/// A moderation report raised by a user, resolved in the admin back office.
+model Report {
+  id             String       @id @default(cuid())
+  reporterId     String
+  /// Whichever is relevant: a user, a listing, or a conversation.
+  reportedUserId String?
+  carId          String?
+  negotiationId  String?
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(open)
+  resolutionNote String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([status])
+  @@index([reporterId])
+  @@index([reportedUserId])
 }
