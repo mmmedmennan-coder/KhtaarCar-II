@@ -128,6 +128,13 @@ enum OfferedBy {
 }
 
 /// Why one user reported another or a listing.
+/// Who is reviewing whom. The spec calls for a mutual system: after a rental
+/// the renter rates the vehicle and agency, and the agency rates the renter.
+enum ReviewDirection {
+  renter_to_agency
+  agency_to_renter
+}
+
 enum ReportReason {
   spam
   harassment
@@ -160,6 +167,10 @@ model User {
   docStatus          DocumentStatus @default(unuploaded)
   /// Why an admin rejected the KYC documents — shown back to the user.
   docRejectionReason String?
+  /// Rolling average of the reviews this user has received, kept alongside
+  /// the count so a single 5-star review isn't shown as a perfect record.
+  ratingAvg          Float          @default(0)
+  ratingCount        Int            @default(0)
   /// Why an admin suspended the account. Non-null implies status=suspended.
   suspendedReason    String?
   cinFrontUrl        String?
@@ -423,18 +434,33 @@ model Message {
   @@index([negotiationId])
 }
 
+/// A review is always anchored to one completed booking, and there is at most
+/// one per direction per booking — that is what makes ratings trustworthy and
+/// what stops the same rental being rated twice.
 model Review {
-  id        String   @id @default(cuid())
-  carId     String
-  car       Car      @relation(fields: [carId], references: [id])
-  renterId  String
-  renter    User     @relation(fields: [renterId], references: [id])
-  rating    Int
-  text      String
-  reply     String?
-  createdAt DateTime @default(now())
+  id            String          @id @default(cuid())
+  bookingId     String
+  direction     ReviewDirection
+  carId         String
+  car           Car             @relation(fields: [carId], references: [id])
+  agencyId      String
+  /// The review's author.
+  renterId      String
+  renter        User            @relation(fields: [renterId], references: [id])
+  /// Who is being rated when the agency reviews a renter.
+  subjectUserId String?
+  rating        Int
+  text          String
+  /// The agency's public answer. Reviews themselves are never editable; a
+  /// reply is the only way to respond to one.
+  reply         String?
+  repliedAt     DateTime?
+  createdAt     DateTime        @default(now())
 
+  @@unique([bookingId, direction])
   @@index([carId])
+  @@index([agencyId])
+  @@index([subjectUserId])
 }
 
 model Notification {

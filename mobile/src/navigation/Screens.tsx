@@ -11,6 +11,7 @@ import { useAuth } from "../features/auth/AuthContext";
 import { FleetScreen } from "../features/fleet/FleetScreen";
 import { BookingsScreen } from "../features/booking/BookingsScreen";
 import { ChatScreen } from "../features/chat/ChatScreen";
+import { ReviewsScreen } from "../features/reviews/ReviewsScreen";
 
 /**
  * Screen registry.
@@ -30,6 +31,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   agencyFleet: FleetScreen,
   bookings: BookingsScreen,
   chat: ChatScreen,
+  reviews: ReviewsScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {
