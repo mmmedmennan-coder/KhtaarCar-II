@@ -309,10 +309,34 @@ model Booking {
   paymentMethod     PaymentMethod
   paymentStatus     PaymentStatus @default(unpaid)
   escrowReleaseTime DateTime?
-  negotiationId     String?       @unique
-  negotiation       Negotiation?  @relation(fields: [negotiationId], references: [id])
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+
+  /// --- delivery ---
+  deliveryRequested Boolean @default(false)
+  deliveryAddress   String?
+  pickupLocation    String?
+
+  /// --- approval flow (manual-booking vehicles) ---
+  approvedAt      DateTime?
+  rejectedAt      DateTime?
+  rejectionReason String?
+
+  /// --- cancellation ---
+  cancelledAt        DateTime?
+  /// User id of whoever cancelled — renter, agency staff, or an admin.
+  cancelledById      String?
+  cancellationReason String?
+  /// Amount actually refunded, computed from the vehicle's policy at
+  /// cancellation time and frozen here so a later policy edit cannot rewrite
+  /// the history of a settled booking.
+  refundAmount       Int?
+
+  /// ISO days this booking holds on the car's calendar, so cancelling
+  /// releases exactly the days it took and nothing else.
+  reservedDays  String[]     @default([])
+  negotiationId String?      @unique
+  negotiation   Negotiation? @relation(fields: [negotiationId], references: [id])
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([renterId])
   @@index([agencyId])

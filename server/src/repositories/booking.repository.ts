@@ -1,32 +1,144 @@
+import type { Booking, BookingStatus, Car, Prisma, User } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import type { Prisma } from "@prisma/client";
+
+export type BookingWithRelations = Booking & {
+  car: Car;
+  renter: Pick<User, "id" | "name" | "phone">;
+};
+
+const include = {
+  car: true,
+  renter: { select: { id: true, name: true, phone: true } },
+} satisfies Prisma.BookingInclude;
+
+/** Statuses that still hold days on a car's calendar. */
+export const ACTIVE_BOOKING_STATUSES: BookingStatus[] = [
+  "pending",
+  "paid_reserved",
+  "approved",
+  "vehicle_picked_up",
+];
 
 export const bookingRepository = {
-  findForRenter(renterId: string) {
-    return prisma.booking.findMany({
-      where: { renterId },
-      include: { car: true },
-      orderBy: { createdAt: "desc" },
+  findById(id: string): Promise<BookingWithRelations | null> {
+    return prisma.booking.findUnique({ where: { id }, include });
+  },
+
+  async findForRenter(
+    renterId: string,
+    filters: { status?: BookingStatus; page: number; pageSize: number }
+  ): Promise<{ items: BookingWithRelations[]; total: number }> {
+    const where: Prisma.BookingWhereInput = {
+      renterId,
+      ...(filters.status ? { status: filters.status } : {}),
+    };
+    return this.paginate(where, filters);
+  },
+
+  async findForAgency(
+    agencyId: string,
+    filters: { status?: BookingStatus; carId?: string; page: number; pageSize: number }
+  ): Promise<{ items: BookingWithRelations[]; total: number }> {
+    const where: Prisma.BookingWhereInput = {
+      agencyId,
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.carId ? { carId: filters.carId } : {}),
+    };
+    return this.paginate(where, filters);
+  },
+
+  async paginate(
+    where: Prisma.BookingWhereInput,
+    { page, pageSize }: { page: number; pageSize: number }
+  ): Promise<{ items: BookingWithRelations[]; total: number }> {
+    const [items, total] = await Promise.all([
+      prisma.booking.findMany({
+        where,
+        include,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.booking.count({ where }),
+    ]);
+    return { items, total };
+  },
+
+  create(data: Prisma.BookingCreateInput): Promise<BookingWithRelations> {
+    return prisma.booking.create({ data, include });
+  },
+
+  update(id: string, data: Prisma.BookingUpdateInput): Promise<BookingWithRelations> {
+    return prisma.booking.update({ where: { id }, data, include });
+  },
+
+  /**
+   * Creates a booking and blocks the days it takes, in one transaction.
+   *
+   * Availability is re-checked *inside* the transaction against the row the
+   * transaction itself locks, so two renters racing for the last free week
+   * cannot both succeed — the second one sees the first one's days.
+   */
+  async createReserving(
+    data: Prisma.BookingCreateInput,
+    carId: string,
+    days: readonly string[]
+  ): Promise<{ booking: BookingWithRelations } | { conflict: string[] }> {
+    return prisma.$transaction(async (tx) => {
+      const car = await tx.car.findUnique({ where: { id: carId }, select: { blockedDates: true } });
+      if (!car) return { conflict: [...days] };
+
+      const blocked = new Set(car.blockedDates);
+      const clash = days.filter((day) => blocked.has(day));
+      if (clash.length > 0) return { conflict: clash };
+
+      await tx.car.update({
+        where: { id: carId },
+        data: { blockedDates: [...car.blockedDates, ...days].sort() },
+      });
+
+      const booking = await tx.booking.create({ data, include });
+      return { booking };
     });
   },
 
-  findForAgency(agencyId: string) {
-    return prisma.booking.findMany({
-      where: { agencyId },
-      include: { car: true },
-      orderBy: { createdAt: "desc" },
+  /** Cancels a booking and hands its days back to the calendar atomically. */
+  async updateReleasing(
+    id: string,
+    data: Prisma.BookingUpdateInput,
+    carId: string,
+    days: readonly string[]
+  ): Promise<BookingWithRelations> {
+    return prisma.$transaction(async (tx) => {
+      if (days.length > 0) {
+        const car = await tx.car.findUnique({ where: { id: carId }, select: { blockedDates: true } });
+        if (car) {
+          const releasing = new Set(days);
+          await tx.car.update({
+            where: { id: carId },
+            data: { blockedDates: car.blockedDates.filter((d) => !releasing.has(d)) },
+          });
+        }
+      }
+      return tx.booking.update({ where: { id }, data, include });
     });
   },
 
-  findById(id: string) {
-    return prisma.booking.findUnique({ where: { id }, include: { car: true } });
+  /** Bookings whose escrow hold is due for automatic release. */
+  findEscrowDue(now: Date = new Date()): Promise<BookingWithRelations[]> {
+    return prisma.booking.findMany({
+      where: {
+        paymentStatus: "held_escrow",
+        escrowReleaseTime: { lte: now },
+        status: { in: ["paid_reserved", "approved", "vehicle_picked_up"] },
+      },
+      include,
+    });
   },
 
-  create(data: Prisma.BookingCreateInput) {
-    return prisma.booking.create({ data, include: { car: true } });
-  },
-
-  update(id: string, data: Prisma.BookingUpdateInput) {
-    return prisma.booking.update({ where: { id }, data, include: { car: true } });
+  countForAgency(agencyId: string, status?: BookingStatus): Promise<number> {
+    return prisma.booking.count({
+      where: { agencyId, ...(status ? { status } : {}) },
+    });
   },
 };

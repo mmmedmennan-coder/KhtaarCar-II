@@ -9,6 +9,7 @@ import { RegisterScreen } from "../features/auth/RegisterScreen";
 import { VerifyIdentityScreen } from "../features/auth/VerifyIdentityScreen";
 import { useAuth } from "../features/auth/AuthContext";
 import { FleetScreen } from "../features/fleet/FleetScreen";
+import { BookingsScreen } from "../features/booking/BookingsScreen";
 
 /**
  * Screen registry.
@@ -26,6 +27,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   verifyIdentity: VerifyIdentityScreen,
   profile: ProfileScreen,
   agencyFleet: FleetScreen,
+  bookings: BookingsScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {
@@ -68,7 +70,13 @@ function BrowsePlaceholder() {
           {capabilities.blockedReason ? (
             <Body style={{ color: theme.colors.warning }}>{capabilities.blockedReason}</Body>
           ) : null}
-          <Button label="Mon profil" onPress={() => navigate("profile", undefined)} fullWidth />
+          <Button label="Mes réservations" onPress={() => navigate("bookings", undefined)} fullWidth />
+          <Button
+            label="Mon profil"
+            variant="secondary"
+            onPress={() => navigate("profile", undefined)}
+            fullWidth
+          />
         </View>
       ) : (
         <View style={{ gap: theme.spacing.md }}>

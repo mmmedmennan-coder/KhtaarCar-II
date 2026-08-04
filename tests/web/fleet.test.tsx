@@ -289,8 +289,13 @@ describe("FleetDashboard", () => {
       makeCar({ id: "c" }),
     ]);
 
+    // The tiles render immediately with zeroes; wait for the fleet itself to
+    // arrive before asserting, or we'd be reading the pre-load state. All
+    // three fixtures are Dusters, so match on the count rather than one node.
+    await waitFor(() => expect(screen.getAllByText(/Dacia Duster/)).toHaveLength(3));
+
     // Each tile renders its label followed immediately by its value.
-    const publishedLabel = await screen.findByText("En ligne", { selector: "p" });
+    const publishedLabel = screen.getByText("En ligne", { selector: "p" });
     expect(publishedLabel.nextElementSibling).toHaveTextContent("2");
 
     const totalLabel = screen.getByText("Véhicules", { selector: "p" });
