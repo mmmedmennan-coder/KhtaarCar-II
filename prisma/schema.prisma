@@ -130,6 +130,27 @@ enum OfferedBy {
 /// Why one user reported another or a listing.
 /// Who is reviewing whom. The spec calls for a mutual system: after a rental
 /// the renter rates the vehicle and agency, and the agency rates the renter.
+/// What a notification is about. Drives both the icon shown and the
+/// preference the user can switch off.
+enum NotificationType {
+  booking
+  payment
+  negotiation
+  message
+  review
+  document
+  account
+  system
+}
+
+/// Where a notification was delivered.
+enum NotificationChannel {
+  in_app
+  email
+  sms
+  push
+}
+
 enum ReviewDirection {
   renter_to_agency
   agency_to_renter
@@ -180,12 +201,14 @@ model User {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
-  bookings          Booking[]
-  negotiations      Negotiation[]
-  reviews           Review[]
-  notifications     Notification[]
-  refreshTokens     RefreshToken[]
-  verificationCodes VerificationCode[]
+  bookings                Booking[]
+  negotiations            Negotiation[]
+  reviews                 Review[]
+  notifications           Notification[]
+  refreshTokens           RefreshToken[]
+  verificationCodes       VerificationCode[]
+  notificationPreferences NotificationPreference[]
+  pushTokens              PushToken[]
 
   @@index([email])
   @@index([agencyId])
@@ -464,14 +487,52 @@ model Review {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
+  id        String                @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String
   message   String
-  type      String
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now())
+  type      NotificationType      @default(system)
+  read      Boolean               @default(false)
+  readAt    DateTime?
+  /// Where this notification points when tapped, e.g. `/bookings/abc123`.
+  link      String?
+  /// Channels this one was actually dispatched on, for support and audit.
+  channels  NotificationChannel[] @default([in_app])
+  createdAt DateTime              @default(now())
+
+  @@index([userId, read])
+  @@index([userId, createdAt])
+}
+
+/// Per-user, per-type delivery preferences.
+///
+/// Absence of a row means "platform defaults apply", so a new notification
+/// type does not require backfilling a row for every existing user.
+model NotificationPreference {
+  id     String           @id @default(cuid())
+  userId String
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   NotificationType
+  inApp  Boolean          @default(true)
+  email  Boolean          @default(true)
+  sms    Boolean          @default(false)
+  push   Boolean          @default(true)
+
+  @@unique([userId, type])
+  @@index([userId])
+}
+
+/// A device registered for push. One row per install, not per user, so a
+/// user with a phone and a tablet gets both.
+model PushToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   @@index([userId])
 }

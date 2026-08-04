@@ -12,6 +12,7 @@ import { FleetScreen } from "../features/fleet/FleetScreen";
 import { BookingsScreen } from "../features/booking/BookingsScreen";
 import { ChatScreen } from "../features/chat/ChatScreen";
 import { ReviewsScreen } from "../features/reviews/ReviewsScreen";
+import { NotificationsScreen } from "../features/notifications/NotificationsScreen";
 
 /**
  * Screen registry.
@@ -32,6 +33,7 @@ const SCREENS: Partial<Record<ScreenName, ScreenComponent>> = {
   bookings: BookingsScreen,
   chat: ChatScreen,
   reviews: ReviewsScreen,
+  notifications: NotificationsScreen,
 };
 
 export function registerScreen(name: ScreenName, component: ScreenComponent): void {
@@ -75,6 +77,12 @@ function BrowsePlaceholder() {
             <Body style={{ color: theme.colors.warning }}>{capabilities.blockedReason}</Body>
           ) : null}
           <Button label="Mes réservations" onPress={() => navigate("bookings", undefined)} fullWidth />
+          <Button
+            label="Notifications"
+            variant="secondary"
+            onPress={() => navigate("notifications", undefined)}
+            fullWidth
+          />
           <Button
             label="Mon profil"
             variant="secondary"
